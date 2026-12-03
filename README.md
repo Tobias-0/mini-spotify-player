@@ -36,6 +36,7 @@ open "Mini Spotify Player.app"
 |---|---|
 | Play / pause, previous, next | Click the buttons |
 | Next / previous song from any app | **⌘.** / **⌘,** |
+| Open Spotify | Double-click the widget |
 | Move | Drag — it snaps to the nearest corner |
 | Open Spotify, toggle always-on-top, quit | Right-click the widget |
 

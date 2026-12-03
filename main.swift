@@ -99,6 +99,10 @@ final class DragView: NSVisualEffectView {
     override var mouseDownCanMoveWindow: Bool { false }
 
     override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2 {          // double-click → bring up Spotify
+            Spotify.launch()
+            return
+        }
         dragStart = NSEvent.mouseLocation
         originAtStart = window?.frame.origin
     }
