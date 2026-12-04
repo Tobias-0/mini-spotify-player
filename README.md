@@ -5,6 +5,7 @@ A tiny, always-on-top Spotify controller for macOS. It sits in a corner of your 
 - Frosted-glass bar that floats above all windows and every desktop/Space
 - Drag it anywhere — it snaps to the nearest screen corner when you let go
 - Global shortcuts: **⌘.** next song, **⌘,** previous song
+- Appears when Spotify opens and hides when it quits
 - No Dock icon, no Spotify login or API key — it talks to the Spotify desktop app directly
 - Universal (Apple Silicon + Intel), macOS 12 Monterey or later
 
@@ -40,9 +41,9 @@ open "Mini Spotify Player.app"
 | Move | Drag — it snaps to the nearest corner |
 | Open Spotify, toggle always-on-top, quit | Right-click the widget |
 
-**Note:** while the app runs, ⌘. and ⌘, are captured system-wide, so apps won't receive them (⌘, normally opens Settings). Change them in `main.swift` (`HotKeys.register`) and rebuild if that's a problem.
+**Note:** while the widget is showing, ⌘. and ⌘, are captured system-wide, so apps won't receive them (⌘, normally opens Settings). Change them in `main.swift` (`HotKeys.register`) and rebuild if that's a problem.
 
-**Start at login:** System Settings → General → Login Items → **+** → Mini Spotify Player.
+**Start at login** (so it can appear whenever Spotify opens): System Settings → General → Login Items → **+** → Mini Spotify Player.
 
 ## Troubleshooting
 

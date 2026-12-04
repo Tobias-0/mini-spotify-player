@@ -73,6 +73,13 @@ enum HotKeys {
         refs.append(ref)
     }
 
+    /// Hands the shortcuts back to other apps.
+    static func unregisterAll() {
+        for case let ref? in refs { UnregisterEventHotKey(ref) }
+        refs.removeAll()
+        actions.removeAll()
+    }
+
     private static func installHandler() {
         installed = true
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard),
@@ -97,8 +104,31 @@ final class DragView: NSVisualEffectView {
     private var originAtStart: NSPoint?
 
     override var mouseDownCanMoveWindow: Bool { false }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }   // app is never active
+
+    /// Everything except the buttons (art, labels, gaps) counts as the background.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard let hit = super.hitTest(point) else { return nil }
+        var view: NSView? = hit
+        while let v = view, v !== self {
+            if v is NSButton { return hit }
+            view = v.superview
+        }
+        return self
+    }
+
+    override func rightMouseDown(with event: NSEvent) { showMenu(event) }
+
+    private func showMenu(_ event: NSEvent) {
+        guard let menu else { return }
+        NSMenu.popUpContextMenu(menu, with: event, for: self)
+    }
 
     override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control) {   // Control-click = right-click
+            showMenu(event)
+            return
+        }
         if event.clickCount == 2 {          // double-click → bring up Spotify
             Spotify.launch()
             return
@@ -195,9 +225,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Fallback poll (also catches Spotify quitting/launching)
         Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.refresh() }
 
-        // ⌘. = next song, ⌘, = previous song (system-wide while the widget runs)
+        // Show / hide along with Spotify. The app itself stays running so it can notice a launch.
+        for name in [NSWorkspace.didLaunchApplicationNotification,
+                     NSWorkspace.didTerminateApplicationNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(
+                self, selector: #selector(appsChanged(_:)), name: name, object: nil)
+        }
+        setWidgetShown(Spotify.isRunning)
+    }
+
+    @objc func appsChanged(_ note: Notification) {
+        let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+        guard app?.bundleIdentifier == Spotify.bundleID else { return }
+        setWidgetShown(note.name == NSWorkspace.didLaunchApplicationNotification)
+    }
+
+    func setWidgetShown(_ shown: Bool) {
+        HotKeys.unregisterAll()
+        guard shown else {
+            panel.orderOut(nil)
+            return
+        }
+        // ⌘. = next song, ⌘, = previous song (system-wide while the widget is shown)
         HotKeys.register(keyCode: kVK_ANSI_Period, modifiers: cmdKey) { [weak self] in self?.next() }
         HotKeys.register(keyCode: kVK_ANSI_Comma, modifiers: cmdKey) { [weak self] in self?.prev() }
+        panel.orderFrontRegardless()
+        refresh()
     }
 
     func buildPanel() {
@@ -282,6 +335,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Mini Spotify Player", action: #selector(NSApp.terminate(_:)), keyEquivalent: "q")
+        for item in menu.items where item.action != nil {
+            item.target = item.action == #selector(NSApp.terminate(_:)) ? NSApp : self
+        }
         bg.menu = menu
 
         // Default spot: bottom-right corner; afterwards remembers where you drag it
@@ -290,7 +346,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         panel.setFrameAutosaveName("MiniSpotPanel")
         CornerSnap.snap(panel, animated: false)
-        panel.orderFrontRegardless()
 
         // Re-snap if displays are plugged/unplugged or the Dock/resolution changes
         NotificationCenter.default.addObserver(
